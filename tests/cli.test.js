@@ -1,0 +1,32 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const dotenv = require('dotenv');
+const cli = path.resolve('bin/robustotp.js');
+test('CLI preserves files, protects generated keys, rotates and revokes by fingerprint', (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'robustotp-cli-'));
+  t.after(() => {
+    const resolved = fs.realpathSync(folder), parent = fs.realpathSync(os.tmpdir());
+    assert.equal(path.dirname(resolved).toLowerCase(), parent.toLowerCase());
+    assert.match(path.basename(resolved), /^robustotp-cli-[a-z0-9]+$/i);
+    fs.rmSync(resolved, { recursive: true, force: true });
+  });
+  const environment = { ...process.env };
+  for (const name of Object.keys(environment)) if (/^ROBUSTOTP_|^DATABASE_|^SMTP_|^CRON_SECRET$/.test(name)) delete environment[name];
+  const run = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd: folder, env: environment, encoding: 'utf8', windowsHide: true });
+  const initialized = run('init'); assert.equal(initialized.status, 0, initialized.stderr);
+  const file = path.join(folder, '.env.local'), contents = fs.readFileSync(file, 'utf8');
+  const secrets = dotenv.parse(contents), clientFile = dotenv.parse(fs.readFileSync(path.join(folder, '.secrets/portfolio.env')));
+  assert.match(clientFile.ROBUSTOTP_API_KEY, /^rotp_[A-Za-z0-9_-]{43}$/);
+  assert.ok(!initialized.stdout.includes(clientFile.ROBUSTOTP_API_KEY)); assert.ok(!initialized.stdout.includes(secrets.ROBUSTOTP_SECRET));
+  assert.equal(run('init').status, 1); assert.equal(fs.readFileSync(file, 'utf8'), contents);
+  const listed = run('client', 'list'); assert.equal(listed.status, 0); const initial = JSON.parse(listed.stdout)[0].fingerprints[0];
+  assert.equal(run('client', 'rotate').status, 0);
+  assert.equal(JSON.parse(run('client', 'list').stdout)[0].fingerprints.length, 2);
+  assert.equal(run('client', 'revoke', '--fingerprint', initial).status, 0);
+  assert.equal(JSON.parse(run('client', 'list').stdout)[0].fingerprints.length, 1);
+  assert.equal(run('doctor').status, 0);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+});
