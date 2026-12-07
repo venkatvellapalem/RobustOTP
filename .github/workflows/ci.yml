@@ -29,7 +29,7 @@ jobs:
           echo "ROBUSTOTP_TEST_DATABASE_URL=postgresql://postgres:$QA_PASSWORD@127.0.0.1:5432/robustotp_test" >> "$GITHUB_ENV"
           docker run --detach --name robustotp-qa -e POSTGRES_PASSWORD="$QA_PASSWORD" -e POSTGRES_DB=robustotp_test -p 127.0.0.1:5432:5432 postgres:17-alpine
           for attempt in $(seq 1 30); do
-            if docker exec robustotp-qa pg_isready -U postgres -d robustotp_test; then exit 0; fi
+            if docker exec robustotp-qa pg_isready -h 127.0.0.1 -U postgres -d robustotp_test; then exit 0; fi
             sleep 1
           done
           exit 1
