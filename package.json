@@ -1,29 +1,70 @@
 {
   "name": "robustotp",
-  "version": "2.0.0",
-  "description": "OTP authentication system with Prisma, Neon, Brevo",
-  "main": "src/server.js",
+  "version": "3.0.0",
+  "description": "Self-hosted email verification with atomic challenges, scoped clients and one-time proofs",
+  "main": "src/sdk/client.js",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "nodemon src/server.js",
-    "test": "node tests/test.js",
-    "postinstall": "prisma generate",
-    "db:migrate": "prisma migrate dev",
-    "db:push": "prisma db push",
-    "vercel-build": "prisma generate"
+    "dev": "node --watch src/server.js",
+    "test": "node --test tests/*.test.js",
+    "test:integration": "node --test tests/postgres.integration.js",
+    "setup": "node bin/robustotp.js init",
+    "doctor": "node bin/robustotp.js doctor",
+    "db:generate": "prisma generate",
+    "db:migrate": "node bin/robustotp.js migrate",
+    "build": "prisma generate && node scripts/check-release.js",
+    "vercel-build": "prisma generate && node scripts/check-release.js",
+    "check": "node scripts/check-release.js"
   },
   "dependencies": {
-    "@prisma/client": "^6.5.0",
-    "bcryptjs": "^3.0.3",
-    "dotenv": "^17.4.2",
-    "express": "^4.22.2",
-    "nodemailer": "^9.0.3"
+    "@prisma/client": "6.19.3",
+    "dotenv": "17.4.2",
+    "express": "5.3.0",
+    "nodemailer": "10.6.4"
   },
   "devDependencies": {
-    "nodemon": "^3.0.2",
-    "prisma": "^6.5.0"
+    "@fontsource-variable/public-sans": "5.3.1",
+    "prisma": "6.19.3"
   },
   "engines": {
-    "node": ">=18.0.0"
-  }
+    "node": ">=22.12.0"
+  },
+  "private": true,
+  "exports": {
+    ".": {
+      "types": "./src/sdk/client.d.ts",
+      "require": "./src/sdk/client.js",
+      "default": "./src/sdk/client.js"
+    },
+    "./core": "./src/core/service.js",
+    "./prisma": "./src/stores/prisma.js",
+    "./testing": "./src/stores/memory.js",
+    "./server": "./src/server.js"
+  },
+  "bin": {
+    "robustotp": "bin/robustotp.js"
+  },
+  "files": [
+    "src/",
+    "bin/",
+    "prisma/",
+    "public/",
+    "docs/",
+    "examples/",
+    "README.md",
+    "SECURITY.md",
+    "CHANGELOG.md",
+    ".env.example",
+    "install.sh",
+    "install.ps1",
+    "scripts/check-release.js",
+    "compose.yaml"
+  ],
+  "overrides": {
+    "@prisma/config": {
+      "deepmerge-ts": "8.0.0",
+      "effect": "3.22.1"
+    }
+  },
+  "types": "src/sdk/client.d.ts"
 }
