@@ -81,3 +81,27 @@ test('scoped key rotation and revocation do not accept unknown keys', () => {
   assert.equal(authenticate('Bearer ' + old, clients), null);
   assert.equal(authenticate('Bearer ' + token(), clients), null);
 });
+
+
+test('Brevo uses the configured legacy sender, bounds failures and never retries', async () => {
+  const { createBrevoMailer, brevoSettings } = require('../src/services/mailer');
+  const env = { BREVO_API_KEY: 'test-only-key', EMAIL_FROM: 'RobustOTP <sender@example.com>' };
+  assert.equal(brevoSettings(env).from, 'sender@example.com');
+  let calls = 0;
+  const mailer = createBrevoMailer(env, async (url, options) => {
+    calls++; assert.equal(options.redirect, 'error');
+    if (url.endsWith('/account')) return new Response('{}');
+    const body = JSON.parse(options.body);
+    assert.equal(body.sender.email, 'sender@example.com'); assert.equal(body.to[0].email, 'alex@example.com');
+    assert.match(body.htmlContent, /482619/); assert.match(body.textContent, /482619/);
+    return new Response(JSON.stringify({ messageId: 'accepted-test-message' }), { status: 201 });
+  });
+  await mailer.verify();
+  const message = { to: 'alex@example.com', code: '482619', purpose: 'demo', challengeId: randomUUID(), expiresInSeconds: 300 };
+  assert.equal((await mailer.sendCode(message)).messageId, 'accepted-test-message'); assert.equal(calls, 2);
+  let failures = 0;
+  const failed = createBrevoMailer(env, async () => { failures++; throw new Error('private provider error'); });
+  await assert.rejects(failed.sendCode(message), (error) => error.message === 'Brevo delivery unconfirmed');
+  assert.equal(failures, 1);
+  assert.equal(brevoSettings({ ...env, EMAIL_FROM: 'bad\r\nBcc:person@example.com' }), null);
+});

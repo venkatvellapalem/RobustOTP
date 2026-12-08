@@ -8,7 +8,7 @@ const { OtpError } = require('./core/errors');
 const { sha256, equal, token } = require('./core/crypto');
 const { object, UUID } = require('./core/validation');
 const { clientsFromEnv, authenticate, configuredOrigin } = require('./config/service');
-const { createMailer, smtpSettings } = require('./services/mailer');
+const { createMailer, smtpSettings, brevoSettings } = require('./services/mailer');
 const { validateTurnstile } = require('./services/captcha');
 
 function createApp(options = {}) {
@@ -102,7 +102,8 @@ function createApp(options = {}) {
   app.use('/v1', api);
 
   function demoEnabled() {
-    return env.ROBUSTOTP_PUBLIC_DEMO === 'true' && Boolean(env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY && env.ROBUSTOTP_ORIGIN);
+    return env.ROBUSTOTP_PUBLIC_DEMO === 'true' && Boolean(env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY && env.ROBUSTOTP_ORIGIN)
+      && Boolean(options.service || (env.DATABASE_URL && /^[a-f\d]{64}$/i.test(env.ROBUSTOTP_SECRET || '') && (smtpSettings(env) || brevoSettings(env))));
   }
   function demoRequest(req) {
     if (!demoEnabled()) throw new OtpError('live_demo_disabled', 503);
@@ -118,7 +119,7 @@ function createApp(options = {}) {
     res.cookie('robustotp_demo', binding, { httpOnly: true, secure: env.NODE_ENV === 'production', sameSite: 'strict', maxAge: 30 * 60_000, path: '/demo' });
     return binding;
   }
-  app.get('/demo/config', (req, res) => respond(req, res, { liveEmail: demoEnabled(), siteKey: demoEnabled() ? env.TURNSTILE_SITE_KEY : null }));
+  app.get('/demo/config', (req, res) => respond(req, res, { mode: env.NODE_ENV === 'production' ? 'live' : 'sandbox', liveEmail: demoEnabled(), siteKey: demoEnabled() ? env.TURNSTILE_SITE_KEY : null }));
   app.post('/demo/challenges', asyncRoute(async (req, res) => {
     demoRequest(req); object(req.body, ['email', 'captchaToken', 'idempotencyKey']);
     if (!UUID.test(req.body.idempotencyKey || '')) throw new OtpError('invalid_idempotency_key');
@@ -126,6 +127,8 @@ function createApp(options = {}) {
     const bucket = sha256('demo-gateway:' + (req.ip || 'unknown'));
     const budget = await store.transaction(bucket, (tx) => tx.spend(bucket, 10, 60_000, Date.now()));
     if (!budget.allowed) throw new OtpError('rate_limited', 429, { retryAfter: budget.retryAfter });
+    const daily = await store.transaction(bucket + ':daily', (tx) => tx.spend(sha256(bucket + ':daily'), 5, 86400000, Date.now()));
+    if (!daily.allowed) throw new OtpError('rate_limited', 429, { retryAfter: daily.retryAfter });
     const captchaHash = await (options.captcha || validateTurnstile)(req.body.captchaToken, {
       secret: env.TURNSTILE_SECRET_KEY, hostnames: [new URL(configuredOrigin(env)).hostname], action: 'robustotp_demo', requestId: req.body.idempotencyKey });
     const binding = demoBinding(req, res, true);
