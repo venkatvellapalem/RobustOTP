@@ -78,3 +78,12 @@ test('disabled public email never sends, cleanup stays authenticated', async (t)
   assert.equal((await f.request('/api/cron', undefined, { Authorization: 'Bearer ' + 'a'.repeat(32) })).status, 200);
   assert.equal(f.sent.length, 0);
 });
+
+
+test('public demo limits rejected bot checks to five per network per day', async (t) => {
+  let checks = 0;
+  const f = await server(t, { env: { NODE_ENV: 'test', ROBUSTOTP_PUBLIC_DEMO: 'true', ROBUSTOTP_ORIGIN: 'http://localhost:3000', TURNSTILE_SITE_KEY: 'test-site', TURNSTILE_SECRET_KEY: 'test-only' }, captcha: async () => { checks++; throw new (require('../src/core/errors').OtpError)('captcha_rejected', 403); } });
+  for (let i = 0; i < 5; i++) assert.equal((await f.request('/demo/challenges', { email: 'alex@example.com', captchaToken: 'invalid', idempotencyKey: randomUUID() }, { Origin: 'http://localhost:3000' })).status, 403);
+  const limited = await f.request('/demo/challenges', { email: 'other@example.com', captchaToken: 'invalid', idempotencyKey: randomUUID() }, { Origin: 'http://localhost:3000' });
+  assert.equal(limited.status, 429); assert.ok(Number(limited.headers.get('retry-after')) > 0); assert.equal(checks, 5); assert.equal(f.sent.length, 0);
+});

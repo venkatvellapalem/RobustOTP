@@ -14,7 +14,40 @@ function smtpSettings(env = process.env) {
     || (!local && (![465, 587].includes(port) || !user || !pass)) || (local && (port < 1 || port > 65535))) return null;
   return { host, port, from, user, pass, local, name };
 }
+function brevoSettings(env = process.env) {
+  const raw = (env.EMAIL_FROM || env.SMTP_FROM || '').trim();
+  const match = /^(?:[^<>]+<([^<>]+)>|([^<>]+))$/.exec(raw);
+  const from = (match?.[1] || match?.[2] || '').trim().toLowerCase();
+  try { email(from); } catch { return null; }
+  if (!env.BREVO_API_KEY || /[\r\n]/.test(raw)) return null;
+  return { from, key: env.BREVO_API_KEY };
+}
+function createBrevoMailer(env, fetcher = fetch) {
+  const settings = brevoSettings(env);
+  if (!settings) throw new Error('Brevo configuration is required');
+  return {
+    async verify() {
+      const response = await fetcher('https://api.brevo.com/v3/account', { headers: { 'api-key': settings.key }, redirect: 'error', signal: AbortSignal.timeout(8000) });
+      if (!response.ok) throw new Error('Brevo authentication unavailable');
+      await response.body?.cancel();
+    },
+    async sendCode(message) {
+      if (!UUID.test(message.challengeId || '') || !PURPOSE.test(message.purpose || '') || email(message.to) !== message.to) throw new Error('Invalid delivery request');
+      const content = otpEmail({ ...message, appName: 'RobustOTP' });
+      let response, result;
+      try {
+        response = await fetcher('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': settings.key, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sender: { name: 'RobustOTP', email: settings.from }, to: [{ email: message.to }], subject: content.subject, htmlContent: content.html, textContent: content.text }),
+          redirect: 'error', signal: AbortSignal.timeout(15000) });
+        result = await response.json();
+      } catch { throw new Error('Brevo delivery unconfirmed'); }
+      if (!response.ok || typeof result?.messageId !== 'string' || result.messageId.length > 250) throw new Error('Brevo delivery unconfirmed');
+      return { messageId: result.messageId };
+    },
+  };
+}
 function createMailer(env = process.env, createTransport = nodemailer.createTransport) {
+  if (!env.SMTP_HOST && brevoSettings(env)) return createBrevoMailer(env);
   const settings = smtpSettings(env);
   if (!settings) throw new Error('SMTP configuration is required');
   const options = { host: settings.host, port: settings.port, secure: settings.port === 465, requireTLS: !settings.local,
@@ -37,4 +70,4 @@ function createMailer(env = process.env, createTransport = nodemailer.createTran
     },
   };
 }
-module.exports = { createMailer, smtpSettings };
+module.exports = { createMailer, smtpSettings, brevoSettings, createBrevoMailer };

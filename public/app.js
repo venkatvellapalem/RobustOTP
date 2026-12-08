@@ -172,6 +172,16 @@
   $('live-mode').addEventListener('click', () => setMode('live'));
   fetch('/demo/config', { credentials: 'same-origin', signal: AbortSignal.timeout(8000) }).then((response) => response.ok ? response.json() : Promise.reject()).then((body) => {
     config = body.data;
+    if (config?.mode === 'live' || config?.liveEmail) {
+      $('sandbox-mode').hidden = true; $('sandbox-note').hidden = true;
+      $('frame-mode').textContent = 'Live email verification';
+      if (config.liveEmail) setMode('live');
+      else {
+        document.querySelectorAll('[data-step]').forEach((element) => { element.hidden = true; });
+        $('mode-description').textContent = 'Live email verification is temporarily unavailable.';
+        status('The sender or bot-protection configuration is not ready. Please try again later.', true);
+      }
+    }
     $('live-mode').disabled = !config?.liveEmail;
     $('live-availability').textContent = config?.liveEmail ? 'Live email is available. Use an inbox you control.' : 'Live email is disabled on this deployment. The sandbox is ready to use.';
   }).catch(() => { $('live-availability').textContent = 'Live email is unavailable. The sandbox is ready to use.'; });

@@ -102,7 +102,7 @@ Prisma 6.19.3 remains pinned. Narrow overrides patch its `deepmerge-ts` and `eff
 
 ## Upgrade from v2
 
-This is a breaking release. The additive migration preserves existing `User`/`OtpCode` data; `/auth/send` and `/auth/verify` return 410. Replace them with issue, verify and consume. New service secrets, clients and SMTP configuration are required. Old Brevo REST and keepalive email settings are no longer used.
+This is a breaking release. The additive migration preserves existing `User`/`OtpCode` data; `/auth/send` and `/auth/verify` return 410. Replace them with issue, verify and consume. New service secrets, clients and SMTP configuration are required. Existing BREVO_API_KEY and EMAIL_FROM are supported when SMTP_HOST is empty. Keepalive email settings are no longer used.
 
 Back up first. If v2 used `db push`, inspect and reconcile its migration baseline before `migrate deploy`; never reset a production database to resolve drift. Review `/docs#migration` in the website and [the changelog](CHANGELOG.md). Keep the existing live deployment until new configuration and a controlled end-to-end test are ready.
 
