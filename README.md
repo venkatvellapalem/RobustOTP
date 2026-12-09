@@ -4,12 +4,14 @@ A self-hosted email verification service with a Node.js SDK, scoped service clie
 
 The website has an overview, a clearly labeled sandbox at `/playground`, and the full setup/API/security documentation at `/docs`. RobustOTP keeps its own neutral visual identity, with light and dark themes.
 
+[Website](https://robust-otp-cytrus.vercel.app/) | [Documentation](https://robust-otp-cytrus.vercel.app/docs) | [Playground](https://robust-otp-cytrus.vercel.app/playground)
+
 ## Local setup
 
 Node.js 22.12+ is required. Docker Compose is optional if you supply PostgreSQL and SMTP yourself.
 
 ```sh
-git clone --branch codex/robustotp-service https://github.com/venkatvellapalem/RobustOTP.git
+git clone https://github.com/venkatvellapalem/RobustOTP.git
 cd RobustOTP
 npm ci
 npm run setup -- --client portfolio --purpose calendar
@@ -29,7 +31,7 @@ The generated `.env.local` contains service configuration. `.secrets/portfolio.e
 This release is available from GitHub, not the npm registry:
 
 ```sh
-npm install github:venkatvellapalem/RobustOTP#codex/robustotp-service
+npm install github:venkatvellapalem/RobustOTP#main
 ```
 
 ```js
