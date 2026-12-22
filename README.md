@@ -1,10 +1,33 @@
+<div align="center">
+
 # RobustOTP
 
-A self-hosted email verification service with a Node.js SDK, scoped service clients and one-time verification proofs. Version 3 replaces the original demo API with a persistent, transactional lifecycle.
+Self-hosted email verification with a Node.js SDK, scoped API clients, and single-use verification proofs.
 
-The website has an overview, a clearly labeled sandbox at `/playground`, and the full setup/API/security documentation at `/docs`. RobustOTP keeps its own neutral visual identity, with light and dark themes.
+[![Checks](https://img.shields.io/github/actions/workflow/status/venkatvellapalem/RobustOTP/ci.yml?branch=main&style=flat-square&label=checks)](https://github.com/venkatvellapalem/RobustOTP/actions)
+[![Last commit](https://img.shields.io/github/last-commit/venkatvellapalem/RobustOTP?style=flat-square&color=2463EB)](https://github.com/venkatvellapalem/RobustOTP/commits/main)
 
-[Website](https://robust-otp-cytrus.vercel.app/) | [Documentation](https://robust-otp-cytrus.vercel.app/docs) | [Playground](https://robust-otp-cytrus.vercel.app/playground)
+![Node.js](https://img.shields.io/badge/Node.js-3C873A?style=flat-square&logo=nodedotjs&logoColor=white) ![Express](https://img.shields.io/badge/Express-444444?style=flat-square&logo=express&logoColor=white) ![Prisma](https://img.shields.io/badge/Prisma-2D3748?style=flat-square&logo=prisma&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-1D7FC4?style=flat-square&logo=docker&logoColor=white)
+
+<a href="https://robust-otp-cytrus.vercel.app/"><img src="https://img.shields.io/badge/Website-2463EB?style=for-the-badge" alt="Website" height="28"></a>
+<a href="https://robust-otp-cytrus.vercel.app/docs"><img src="https://img.shields.io/badge/Documentation-14243D?style=for-the-badge" alt="Documentation" height="28"></a>
+<a href="https://robust-otp-cytrus.vercel.app/playground"><img src="https://img.shields.io/badge/Playground-14243D?style=for-the-badge" alt="Playground" height="28"></a>
+<a href="SECURITY.md"><img src="https://img.shields.io/badge/Security-14243D?style=for-the-badge" alt="Security" height="28"></a>
+
+</div>
+
+## How it works
+
+```mermaid
+flowchart LR
+  A["Your backend"] -->|"issue"| B["RobustOTP"]
+  B -->|"6-digit code"| C["User's inbox"]
+  C -->|"code"| A
+  A -->|"verify, then consume"| B
+  B -->|"verified email"| A
+```
+
+The playground sends no email. It shows the full flow in a labelled sandbox.
 
 ## Local setup
 
@@ -56,11 +79,11 @@ const result = await otp.consume({
 // Create your application session for result.email here.
 ```
 
-See [the integration contract](docs/INTEGRATION.md), [OpenAPI reference](public/openapi.json) and [Next.js example](examples/nextjs/README.md). The example prepares the portfolio booking integration; it does not implement the calendar.
+See [the integration contract](docs/INTEGRATION.md), [OpenAPI reference](public/openapi.json) and [Next.js example](examples/nextjs/README.md).
 
 API keys, bindings and proofs stay confidential. Credentialed `/v1` routes reject browser-origin requests. Reuse the exact issue idempotency key and input after an uncertain outcome. The SDK never retries automatically. If its generated key is needed after an uncertain outcome, recover `error.details.idempotencyKey`. A proof is not an application session.
 
-## Controls
+## Security controls
 
 - Six-digit cryptographic codes, five-minute lifetime and five incorrect attempts per challenge.
 - Sixty-second resend cooldown; recipient, network, client and global budgets persisted in PostgreSQL.
@@ -108,4 +131,6 @@ This is a breaking release. The additive migration preserves existing `User`/`Ot
 
 Back up first. If v2 used `db push`, inspect and reconcile its migration baseline before `migrate deploy`; never reset a production database to resolve drift. Review `/docs#migration` in the website and [the changelog](CHANGELOG.md). Keep the existing live deployment until new configuration and a controlled end-to-end test are ready.
 
-The project has not been published to the npm registry and no redistribution license has yet been specified by the owner.
+## License
+
+No license has been chosen yet, so all rights are reserved. The package is not on the npm registry.
